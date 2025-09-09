@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Farmácia Unidade Básica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto max-w-7xl p-6">
+        <!-- Header -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+            <h1 class="text-4xl font-bold text-center text-gray-800 mb-2">🏥 Farmácia Unidade Básica</h1>
+            <p class="text-center text-gray-600">Sistema de Gestão de Medicamentos</p>
+        </div>
+
+        <!-- Alerts Section -->
+        <div id="alerts-section" class="mb-6"></div>
+
+        <!-- Dashboard -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+            <div class="bg-blue-600 text-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-lg">Total de Medicamentos</h2>
+                <p id="total-count" class="text-3xl font-bold">0</p>
+            </div>
+            <div class="bg-yellow-500 text-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-lg">Prestes a Vencer</h2>
+                <p id="expiring-count" class="text-3xl font-bold">0</p>
+            </div>
+            <div class="bg-red-600 text-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-lg">Vencidos</h2>
+                <p id="expired-count" class="text-3xl font-bold">0</p>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="bg-white rounded-xl shadow-lg mb-6">
+            <div class="flex flex-wrap border-b border-gray-200">
+                <button class="tab-btn px-6 py-4 text-sm font-medium text-gray-500 border-b-2 border-transparent active" data-tab="inventory">📦 Estoque</button>
+                <button class="tab-btn px-6 py-4 text-sm font-medium text-gray-500 border-b-2 border-transparent" data-tab="add-medication">➕ Adicionar Medicamento</button>
+            </div>
+
+            <!-- Inventory Tab -->
+            <div id="inventory" class="tab-content active p-6">
+                <div class="flex flex-col sm:flex-row gap-4 mb-4">
+                    <input type="text" id="search-input" placeholder="Buscar medicamentos..." class="flex-1 px-4 py-2 border border-gray-300 rounded-lg">
+                    <select id="filter-category" class="px-4 py-2 border border-gray-300 rounded-lg">
+                        <option value="">Todas as categorias</option>
+                        <option value="Analgésico">Analgésico</option>
+                        <option value="Antibiótico">Antibiótico</option>
+                        <option value="Anti-inflamatório">Anti-inflamatório</option>
+                        <option value="Vitamina">Vitamina</option>
+                        <option value="Outro">Outro</option>
+                    </select>
+                </div>
+                <div class="overflow-x-auto">
+                    <table id="medications-table" class="min-w-full bg-white border border-gray-200 rounded-lg">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3">Nome</th>
+                                <th class="px-6 py-3">Categoria</th>
+                                <th class="px-6 py-3">Quantidade</th>
+                                <th class="px-6 py-3">Validade</th>
+                                <th class="px-6 py-3">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="medications-tbody" class="bg-white divide-y divide-gray-200"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Add Medication Tab -->
+            <div id="add-medication" class="tab-content p-6 hidden">
+                <form id="medication-form" class="max-w-2xl mx-auto">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                            <label for="name" class="block text-sm font-medium text-gray-700 mb-2">Nome do Medicamento</label>
+                            <input type="text" id="name" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="category" class="block text-sm font-medium text-gray-700 mb-2">Categoria</label>
+                            <select id="category" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                                <option value="">Selecione uma categoria</option>
+                                <option value="Analgésico">Analgésico</option>
+                                <option value="Antibiótico">Antibiótico</option>
+                                <option value="Anti-inflamatório">Anti-inflamatório</option>
+                                <option value="Vitamina">Vitamina</option>
+                                <option value="Outro">Outro</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="quantity" class="block text-sm font-medium text-gray-700 mb-2">Quantidade</label>
+                            <input type="number" id="quantity" min="0" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                        <div>
+                            <label for="expiry-date" class="block text-sm font-medium text-gray-700 mb-2">Data de Validade</label>
+                            <input type="date" id="expiry-date" required class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </div>
+                    </div>
+                    <div class="mt-8 flex justify-center">
+                        <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg font-medium">➕ Adicionar Medicamento</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let medications = JSON.parse(localStorage.getItem("medications")) || [];
+        let editingIndex = null;
+
+        function saveMedications() {
+            localStorage.setItem("medications", JSON.stringify(medications));
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById("medications-tbody");
+            const alerts = document.getElementById("alerts-section");
+            tbody.innerHTML = "";
+            alerts.innerHTML = "";
+
+            let total = medications.length;
+            let expiring = 0;
+            let expired = 0;
+
+            medications.forEach((med, index) => {
+                const expiry = new Date(med.expiryDate);
+                const today = new Date();
+                const diffDays = Math.ceil((expiry - today) / (1000 * 60 * 60 * 24));
+                let status = "";
+
+                if (diffDays < 0) {
+                    status = "text-red-600";
+                    expired++;
+                } else if (diffDays <= 30) {
+                    status = "text-yellow-600";
+                    expiring++;
+                    alerts.innerHTML += `<div class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 mb-2">⚠️ O medicamento <b>${med.name}</b> está prestes a vencer (${med.expiryDate})</div>`;
+                }
+
+                const tr = document.createElement("tr");
+                tr.innerHTML = `
+                    <td class="px-6 py-3 ${status}">${med.name}</td>
+                    <td class="px-6 py-3">${med.category}</td>
+                    <td class="px-6 py-3">${med.quantity}</td>
+                    <td class="px-6 py-3">${med.expiryDate}</td>
+                    <td class="px-6 py-3">
+                        <button onclick="editMedication(${index})" class="text-blue-600 hover:underline">Editar</button> |
+                        <button onclick="deleteMedication(${index})" class="text-red-600 hover:underline">Excluir</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById("total-count").textContent = total;
+            document.getElementById("expiring-count").textContent = expiring;
+            document.getElementById("expired-count").textContent = expired;
+        }
+
+        function editMedication(index) {
+            const med = medications[index];
+            document.getElementById("name").value = med.name;
+            document.getElementById("category").value = med.category;
+            document.getElementById("quantity").value = med.quantity;
+            document.getElementById("expiry-date").value = med.expiryDate;
+            editingIndex = index;
+            switchTab("add-medication");
+        }
+
+        function deleteMedication(index) {
+            medications.splice(index, 1);
+            saveMedications();
+            renderTable();
+        }
+
+        document.getElementById("medication-form").addEventListener("submit", function(e) {
+            e.preventDefault();
+            const name = document.getElementById("name").value;
+            const category = document.getElementById("category").value;
+            const quantity = document.getElementById("quantity").value;
+            const expiryDate = document.getElementById("expiry-date").value;
+
+            if (editingIndex !== null) {
+                medications[editingIndex] = { name, category, quantity, expiryDate };
+                editingIndex = null;
+            } else {
+                medications.push({ name, category, quantity, expiryDate });
+            }
+            saveMedications();
+            renderTable();
+            this.reset();
+            switchTab("inventory");
+        });
+
+        function switchTab(tabId) {
+            document.querySelectorAll(".tab-content").forEach(el => el.classList.add("hidden"));
+            document.getElementById(tabId).classList.remove("hidden");
+            document.querySelectorAll(".tab-btn").forEach(btn => {
+                btn.classList.remove("text-blue-600", "border-blue-500");
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add("text-blue-600", "border-blue-500");
+                }
+            });
+        }
+
+        document.querySelectorAll(".tab-btn").forEach(btn => {
+            btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+
+        // Filtro de busca e categoria
+        document.getElementById("search-input").addEventListener("input", renderTable);
+        document.getElementById("filter-category").addEventListener("change", renderTable);
+
+        renderTable();
+    </script>
+</body>
+</html>
